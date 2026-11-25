@@ -425,9 +425,12 @@ header.topbar{box-shadow:none!important}
 }
 /* 新增登錄 / 查詢紀錄：手機隱藏共用 topbar（桌面 lg 仍顯示 topbar） */
 @media(max-width:1023px){
-body:has(#pg-form.page.act) header.topbar,body:has(#pg-query.page.act) header.topbar{display:none!important}
-body:has(#pg-form.page.act) #pg-form,body:has(#pg-query.page.act) #pg-query{padding-top:max(1rem, env(safe-area-inset-top, 0px))}
+body:has(#pg-form.page.act) header.topbar,body:has(#pg-query.page.act) header.topbar,body:has(#pg-void.page.act) header.topbar{display:none!important}
+body:has(#pg-form.page.act) #pg-form,body:has(#pg-query.page.act) #pg-query,body:has(#pg-void.page.act) #pg-void{padding-top:max(1rem, env(safe-area-inset-top, 0px))}
 }
+.q-rec-v2-badge--void{background:#ffdad6;color:#93000a}
+.q-rec-card-v2--void .q-rec-v2-v{color:#70787d}
+.det-void-banner{display:flex;align-items:center;gap:8px;margin:16px 16px 0;padding:10px 14px;border-radius:14px;background:#ffdad6;color:#93000a;font-size:13px;font-weight:700}
 
 </style>
 </head>
@@ -451,6 +454,9 @@ body:has(#pg-form.page.act) #pg-form,body:has(#pg-query.page.act) #pg-query{padd
     </div>
     <div class="sb-row flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm font-medium text-on-surface-variant cursor-pointer hover:bg-surface-container-high transition-colors" id="sn-query" onclick="goPage('query')">
       <span class="ms s18 text-primary-container">database_search</span> 查詢紀錄
+    </div>
+    <div class="sb-row flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm font-medium text-on-surface-variant cursor-pointer hover:bg-surface-container-high transition-colors" id="sn-void" onclick="goPage('void')">
+      <span class="ms s18 text-primary-container">block</span> 作廢紀錄
     </div>
   </nav>
   <div class="flex-1 min-h-4"></div>
@@ -587,11 +593,33 @@ body:has(#pg-form.page.act) #pg-form,body:has(#pg-query.page.act) #pg-query{padd
   </div>
 </div>
 
+<div class="page max-w-lg lg:max-w-3xl mx-auto w-full px-4 pt-4 pb-2" id="pg-void">
+  <div class="flex items-center gap-2 mb-3">
+    <span class="ms fi text-error text-xl shrink-0">block</span>
+    <h3 class="font-headline font-bold text-on-surface text-base">作廢紀錄</h3>
+    <div class="h-px flex-1 bg-outline-variant/20"></div>
+  </div>
+  <p class="text-xs text-on-surface-variant mb-3">已作廢的紀錄仍保留在 Google Sheets（備註標記「作廢」），此處僅供檢視與分享作廢通知。</p>
+  <div class="relative flex items-center rounded-md border border-outline-variant/35 bg-surface-container-lowest mb-4">
+    <span class="ms text-outline shrink-0 text-xl pl-3 pointer-events-none">search</span>
+    <input type="text" id="voidSrch" placeholder="搜尋紀錄編號、客戶、品名或 P/N…" onkeydown="if(event.key==='Enter')loadVoidRecs()" class="min-w-0 flex-1 w-full bg-transparent border-0 focus:ring-0 focus:outline-none text-base leading-snug text-on-surface placeholder:text-outline-variant/55 py-3 pl-2 pr-3"/>
+    <button type="button" class="shrink-0 mr-1.5 px-3 py-1.5 rounded-md text-sm font-semibold text-primary hover:bg-surface-container-low" onclick="loadVoidRecs()">搜尋</button>
+  </div>
+  <div class="q-rec-summary" aria-live="polite">
+    <span class="q-rec-summary-l">Voided records</span>
+    <span class="q-rec-summary-r font-mono tabular-nums" id="voidCountLine">0</span>
+  </div>
+  <div id="voidList">
+    <div class="text-center py-14 px-6 text-on-surface-variant"><span class="ms text-5xl text-outline-variant/50 block mb-2">hourglass_empty</span><p class="text-sm">載入中…</p></div>
+  </div>
+</div>
+
 </div>
 
 <nav class="btmbar lg:hidden" aria-label="主要導覽">
   <button type="button" class="bnav act" id="bn-form" onclick="goPage('form')"><span class="bnav-chip"><span class="ms">add_circle</span>新增</span></button>
   <button type="button" class="bnav" id="bn-query" onclick="goPage('query')"><span class="bnav-chip"><span class="ms">history</span>查詢</span></button>
+  <button type="button" class="bnav" id="bn-void" onclick="goPage('void')"><span class="bnav-chip"><span class="ms">block</span>作廢</span></button>
 </nav>
 
 <div class="qdate-bd" id="sdPickBd" onclick="onSdBackdrop(event)">
@@ -744,15 +772,15 @@ body:has(#pg-form.page.act) #pg-form,body:has(#pg-query.page.act) #pg-query{padd
         <line x1="16.5" y1="12" x2="16.5" y2="18" stroke="#1a5f58" stroke-width="1.4" stroke-linecap="round"/>
       </svg>
     </div>
-    <h2 class="del-cfm-title" id="delConfirmTitle">確定要刪除此紀錄？</h2>
+    <h2 class="del-cfm-title" id="delConfirmTitle">確定要作廢此紀錄？</h2>
     <div class="del-cfm-info">
       <div class="del-cfm-info-row">
         <div class="del-cfm-info-lbl">紀錄編號 Record ID</div>
         <div class="del-cfm-info-val mono" id="delConfirmRecordId"></div>
       </div>
       <div class="del-cfm-info-row">
-        <div class="del-cfm-info-lbl">警告 Warning</div>
-        <div class="del-cfm-info-val warn">此操作無法復原</div>
+        <div class="del-cfm-info-lbl">說明 Note</div>
+        <div class="del-cfm-info-val warn">作廢後移至「作廢紀錄」，無法再編輯</div>
       </div>
     </div>
     <div class="del-cfm-btns">
@@ -761,8 +789,30 @@ body:has(#pg-form.page.act) #pg-form,body:has(#pg-query.page.act) #pg-query{padd
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" focusable="false">
           <polyline points="2.5,7 5.5,10 11.5,4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        確定刪除
+        確定作廢
       </button>
+    </div>
+  </div>
+</div>
+
+<div class="cfm-bd post-share-bd" id="voidShareModal" role="dialog" aria-modal="true" aria-labelledby="voidShareTitle">
+  <div class="cfm-a4-box w-full max-w-md rounded-[1.5rem] p-8 flex flex-col gap-6 mx-auto max-h-[min(92vh,calc(100dvh-32px))] overflow-y-auto" onclick="event.stopPropagation()">
+    <div class="flex flex-col items-center text-center gap-3">
+      <div class="w-16 h-16 rounded-full bg-error/10 flex items-center justify-center shrink-0">
+        <span class="ms fi text-4xl text-error">block</span>
+      </div>
+      <h2 id="voidShareTitle" class="font-headline text-xl font-bold text-on-surface tracking-tight">紀錄已作廢</h2>
+      <p class="text-sm text-on-surface-variant leading-relaxed m-0" id="voidShareHint">請點下方「分享作廢通知到 LINE」通知相關人員。</p>
+      <div class="cfm-sum-card w-full text-left py-3 px-4">
+        <span class="text-[11px] font-bold tracking-widest uppercase text-secondary">紀錄編號 Record ID</span>
+        <span id="voidShareRecordId" class="font-headline text-base font-semibold text-error block mt-1 font-mono break-all">—</span>
+      </div>
+    </div>
+    <div class="flex flex-col gap-3 w-full shrink-0">
+      <button type="button" id="voidShareLineBtn" class="w-full px-6 py-3.5 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold text-sm shadow-md flex items-center justify-center gap-2 active:scale-[0.98]" onclick="onVoidShareLineTap(event)">
+        <span class="ms fi" style="font-size:18px">send</span>分享作廢通知到 LINE
+      </button>
+      <button type="button" class="w-full px-6 py-3 rounded-xl border border-outline-variant/50 text-on-surface-variant font-bold text-sm bg-transparent hover:bg-surface-container-low/90 transition-colors" onclick="closeVoidShareModal()">稍後再說，不分享</button>
     </div>
   </div>
 </div>
@@ -1024,6 +1074,7 @@ let profile  = null;
 let userRole = "rd";
 let pcnt     = 0; /* 僅用於產生穩定 DOM id（p1,p2…），畫面編號請用 reindexPartBadges() */
 let recs     = [];
+let voidRecs = [];
 let detailOpenRid   = null;
 let detailEditMode  = false;
 /** 上次成功 query 的篩選條件（供查詢頁 soft 重新整理） */
@@ -1158,10 +1209,11 @@ function goPage(pg) {
   closePurposePicker();
   document.querySelectorAll(".page").forEach(p => p.classList.remove("act"));
   document.getElementById("pg-"+pg).classList.add("act");
-  ["form","query"].forEach(id => {
+  ["form","query","void"].forEach(id => {
     document.getElementById("bn-"+id)?.classList.toggle("act", id===pg);
     document.getElementById("sn-"+id)?.classList.toggle("act", id===pg);
   });
+  if (pg==="void") loadVoidRecs();
   if (pg==="query") {
     const kw       = document.getElementById("srch")?.value.trim() || "";
     const dateFrom = document.getElementById("qDateFrom")?.value || "";
@@ -2455,6 +2507,80 @@ function renderRecs(rs){
   }).join("");
 }
 
+/** 查詢列表與作廢列表共用：詳情、分享依 recordId 取資料 */
+function findRecById(rid){
+  return recs.find(x=>x.recordId===rid) || voidRecs.find(x=>x.recordId===rid) || null;
+}
+
+async function loadVoidRecs(){
+  const list = document.getElementById("voidList");
+  const kw = document.getElementById("voidSrch")?.value.trim() || "";
+  if (!voidRecs.length) {
+    list.innerHTML = `<div class="text-center py-14 px-6 text-on-surface-variant"><span class="ms text-5xl text-outline-variant/40 block mb-2">hourglass_empty</span><p class="text-sm">載入中…</p></div>`;
+  }
+  try {
+    const r = await gas({ action:"query", voided:true, keyword:kw, dateFrom:"", dateTo:"" });
+    if (!r.success) {
+      showToast(r.message || "查詢失敗", "err");
+      voidRecs = [];
+      renderVoidRecs([]);
+      return;
+    }
+    voidRecs = (r.records || []).map(x => Object.assign(x, { voided: true }));
+    renderVoidRecs(voidRecs);
+  } catch(e) {
+    list.innerHTML = `<div class="text-center py-14 px-6 text-error"><span class="ms text-5xl block mb-2">error_outline</span><p class="text-sm font-medium">載入失敗</p></div>`;
+  }
+}
+
+function renderVoidRecs(rs){
+  const list = document.getElementById("voidList");
+  const cl = document.getElementById("voidCountLine");
+  if (cl) cl.textContent = String(rs ? rs.length : 0);
+  if (!rs || !rs.length) {
+    list.innerHTML = `<div class="text-center py-14 px-6 text-on-surface-variant"><span class="ms text-5xl text-outline-variant/35 block mb-2">inventory_2</span><p class="text-sm">沒有作廢紀錄</p></div>`;
+    return;
+  }
+  list.innerHTML = rs.map(r => {
+    const pc = Array.isArray(r.parts) ? r.parts.length : 0;
+    const dt = esc(formatQueryCardSheetDate(r) || "—");
+    const names = esc((r.partNames || []).join("、")) || "—";
+    return `
+    <div class="q-rec-card-v2 q-rec-card-v2--void group" onclick='showDetail(${JSON.stringify(r.recordId)})'>
+      <div class="q-rec-v2-head">
+        <div class="q-rec-v2-dtval">${dt}</div>
+        <div class="q-rec-v2-head-right">
+          <span class="q-rec-v2-by">${formatQueryCardSubmittedBy(r)}</span>
+          <span class="q-rec-v2-badge q-rec-v2-badge--void">作廢</span>
+          <span class="q-rec-v2-badge" aria-hidden="true">${pc} 項</span>
+        </div>
+      </div>
+      <div class="q-rec-v2-sep"></div>
+      <div class="q-rec-v2-row2">
+        <div class="q-rec-v2-cols">
+          <div class="min-w-0">
+            <div class="q-rec-v2-k">紀錄編號</div>
+            <div class="q-rec-v2-v font-mono">${esc(r.recordId)}</div>
+          </div>
+          <div class="min-w-0">
+            <div class="q-rec-v2-k">客戶</div>
+            <div class="q-rec-v2-v">${esc(r.customer) || "（未填）"}</div>
+          </div>
+          <div class="min-w-0">
+            <div class="q-rec-v2-k">目的</div>
+            <div class="q-rec-v2-v">${esc(r.purpose) || "—"}</div>
+          </div>
+          <div class="min-w-0">
+            <div class="q-rec-v2-k">品名</div>
+            <div class="q-rec-v2-v">${names}</div>
+          </div>
+        </div>
+        <span class="ms text-outline-variant group-hover:text-primary transition-colors text-xl shrink-0">chevron_right</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
 // ──────────────────────────────────────────
 //  DETAIL MODAL
 // ──────────────────────────────────────────
@@ -2469,7 +2595,7 @@ function closeDetailModal(){
 
 function getCurrentDetailRecord(){
   if(!detailOpenRid) return null;
-  return recs.find(x=>x.recordId===detailOpenRid) || null;
+  return findRecById(detailOpenRid);
 }
 
 function closeDetShareMenu(){
@@ -2622,6 +2748,10 @@ function buildLineShareText(r, opts) {
   if (shareHasLineValue(r.recordId)) {
     lines.push("紀錄編號" + L.replace(/ $/, ""));
     lines.push(String(r.recordId).trim());
+  }
+  if (r.voided === true) {
+    lines.push("");
+    lines.push("作廢");
   }
   lines.push(SHARE_LINE_SEP);
   pushShareLineIf(lines, "日期", shareField(r.date), L);
@@ -2855,7 +2985,7 @@ async function shareRecordToLineCore(r, opts){
     opts.lineShareText != null && String(opts.lineShareText) !== ""
       ? String(opts.lineShareText)
       : buildLineShareText(r);
-  const flexMsg = buildLineFlexMessage(r);
+  const flexMsg = r.voided ? { type: "text", text: textFb } : buildLineFlexMessage(r);
   const outcome = await beginLineShare(textFb, flexMsg);
   if (!suppress) {
     if (outcome === "shared") showToast("已開啟 LINE 分享", "");
@@ -2949,8 +3079,9 @@ function detailKvRow(lbl,val,opts){
 function refreshDetailModal(){
   const rid = detailOpenRid;
   if(!rid) return;
-  const r = recs.find(x=>x.recordId===rid);
+  const r = findRecById(rid);
   if(!r) return;
+  if(r.voided) detailEditMode = false;
 
   if(!detailEditMode){
     const partsHtml = (r.parts||[]).map((p, idx)=>{
@@ -3023,6 +3154,7 @@ function refreshDetailModal(){
   }).join("");
 
     document.getElementById("mBody").innerHTML = `
+    ${r.voided ? `<div class="det-void-banner"><span class="ms fi text-lg">block</span>此紀錄已作廢（${esc(r.recordId)}）</div>` : ""}
     <div class="px-4 mt-4">
       <div class="flex items-center gap-2 mb-3">
         <span class="ms text-primary text-lg">info</span>
@@ -3052,6 +3184,19 @@ function refreshDetailModal(){
   `;
 
     const rj = JSON.stringify(rid);
+    if (r.voided) {
+      document.getElementById("mActions").innerHTML = `
+  <div class="flex gap-2 px-3 sm:px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-surface border-t border-outline-variant/15">
+    <button type="button" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-xl bg-surface-container-high text-primary text-[0.9625rem] font-bold active:scale-[0.98] transition-transform" onclick='copyToForm(${rj})'>
+      <span class="ms fi shrink-0">content_copy</span>複製
+    </button>
+    <button type="button" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary text-[0.9625rem] font-bold shadow-md active:scale-[0.98] transition-transform" onclick="detailShareToLine(event)">
+      <span class="ms fi shrink-0">send</span>分享作廢通知
+    </button>
+  </div>
+  `;
+      return;
+    }
     document.getElementById("mActions").innerHTML = `
   <div class="flex gap-2 px-3 sm:px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-surface border-t border-outline-variant/15">
     <button type="button" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary text-[0.9625rem] font-bold shadow-md active:scale-[0.98] transition-transform" onclick='copyToForm(${rj})'>
@@ -3060,7 +3205,7 @@ function refreshDetailModal(){
     <button type="button" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-xl bg-secondary-container text-on-secondary-container text-[0.9625rem] font-bold active:scale-[0.98] transition-transform" onclick='editRecord(${rj})'>
       <span class="ms fi shrink-0">edit</span>編輯
     </button>
-    <button type="button" class="shrink-0 w-12 h-[46px] flex items-center justify-center rounded-xl bg-error-container text-error active:scale-95 transition-transform" onclick='deleteRecord(${rj})' aria-label="刪除">
+    <button type="button" class="shrink-0 w-12 h-[46px] flex items-center justify-center rounded-xl bg-error-container text-error active:scale-95 transition-transform" onclick='deleteRecord(${rj})' aria-label="作廢">
       <span class="ms fi text-xl">delete</span>
     </button>
   </div>
@@ -3194,7 +3339,7 @@ function refreshDetailModal(){
   <div class="flex gap-2 px-3 sm:px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-surface border-t border-outline-variant/15">
     <button type="button" class="flex-1 py-3.5 rounded-xl bg-surface-container-high text-on-surface-variant text-sm font-bold active:scale-[0.98]" onclick="cancelDetailEdit()">取消</button>
     <button type="button" id="detSaveBtn" class="flex-1 py-3.5 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary text-sm font-bold shadow-md active:scale-[0.98]" onclick="openDetailEditConfirmDialog()">儲存</button>
-    <button type="button" class="shrink-0 w-12 h-[46px] flex items-center justify-center rounded-xl bg-error-container text-error active:scale-95" onclick='deleteRecord(${rj})' aria-label="刪除">
+    <button type="button" class="shrink-0 w-12 h-[46px] flex items-center justify-center rounded-xl bg-error-container text-error active:scale-95" onclick='deleteRecord(${rj})' aria-label="作廢">
       <span class="ms fi text-xl">delete</span>
     </button>
   </div>
@@ -3205,7 +3350,7 @@ function refreshDetailModal(){
 }
 
 function showDetail(rid){
-  if(!recs.find(x=>x.recordId===rid)) return;
+  if(!findRecById(rid)) return;
   closeDetShareMenu();
   detailOpenRid = rid;
   detailEditMode = false;
@@ -3380,7 +3525,7 @@ function closeModal(e){
 //  COPY TO FORM
 // ──────────────────────────────────────────
 function copyToForm(rid){
-  const r=recs.find(x=>x.recordId===rid); if(!r) return;
+  const r=findRecById(rid); if(!r) return;
   closeDetailModal();
   goPage("form");
 
@@ -3450,12 +3595,64 @@ async function confirmDeleteRecord(){
   const rid = _delConfirmRid;
   closeDeleteConfirm();
   if(!rid) return;
+  const src = findRecById(rid);
+  const voidedRec = src ? Object.assign({}, src, { voided: true, status: "作廢" }) : null;
   closeDetailModal();
   try {
     const res = await gas({ action:"delete", recordId:rid });
-    if(res.success){ showToast("已刪除",""); loadRecs(); }
-    else showToast(res.message||"刪除失敗","err");
+    if(res.success){
+      showToast("已作廢","");
+      recs = recs.filter(x => x.recordId !== rid);
+      voidRecs = [];
+      loadRecs();
+      if (voidedRec) openVoidSharePrompt(voidedRec);
+    }
+    else showToast(res.message||"作廢失敗","err");
   } catch(e){ showToast("網路錯誤","err"); }
+}
+
+// ──────────────────────────────────────────
+//  VOID → LINE 作廢通知（shareTargetPicker 須在點擊當下同步啟動）
+// ──────────────────────────────────────────
+let voidSharePayload = null;
+
+function openVoidSharePrompt(r){
+  const textFb = buildLineShareText(r);
+  voidSharePayload = { recordId: r.recordId, textFb: textFb };
+  const ridEl = document.getElementById("voidShareRecordId");
+  if (ridEl) ridEl.textContent = r.recordId || "—";
+  const copyOnly = isDesktopShareEnv() && !canUseLineSharePicker();
+  const hintEl = document.getElementById("voidShareHint");
+  if (hintEl) {
+    hintEl.textContent = copyOnly
+      ? "電腦版 LINE 無法開啟選人畫面，按下後會複製作廢通知，請貼到要傳送的聊天室。"
+      : "請點下方按鈕，選擇好友或群組傳送作廢通知。";
+  }
+  const btn = document.getElementById("voidShareLineBtn");
+  if (btn) {
+    btn.innerHTML = '<span class="ms fi" style="font-size:18px">' + (copyOnly ? "content_copy" : "send") + "</span>" +
+      (copyOnly ? "複製作廢通知" : "分享作廢通知到 LINE");
+  }
+  document.getElementById("voidShareModal")?.classList.add("op");
+}
+
+function closeVoidShareModal(){
+  voidSharePayload = null;
+  document.getElementById("voidShareModal")?.classList.remove("op");
+}
+
+function onVoidShareLineTap(ev){
+  if (ev && ev.preventDefault) ev.preventDefault();
+  const p = voidSharePayload;
+  if (!p) return;
+  closeVoidShareModal();
+  beginLineShare(p.textFb, { type: "text", text: p.textFb })
+    .then(function (out) {
+      if (out === "shared") showToast("已分享作廢通知", "");
+      else if (out === "copied") showToast("已複製作廢通知，請貼到要傳送的聊天室", "");
+      else showToast("已作廢，未分享通知", "");
+    })
+    .catch(function () { showToast("已作廢，未分享通知", ""); });
 }
 
 // ──────────────────────────────────────────
