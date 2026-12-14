@@ -1286,13 +1286,13 @@ function addPart(data={}) {
 
       <div class="part-pick-fields space-y-3${showPickFields ? "" : " hidden"}">
         <div>
-          <label class="block text-[13.75px] font-semibold text-secondary uppercase tracking-wider mb-1">領料通知人</label>
-          <input type="text" data-f="pickNotifyPerson" value="${h(data.pickNotifyPerson)}" placeholder="需求提出者/業務"
+          <label class="block text-[13.75px] font-semibold text-secondary uppercase tracking-wider mb-1">領料通知人<span class="text-error" aria-hidden="true"> *</span></label>
+          <input type="text" data-f="pickNotifyPerson" value="${h(data.pickNotifyPerson)}" placeholder="需求提出者/業務" required aria-required="true" style="font-size:16px"
             class="w-full bg-transparent border-0 border-b-2 border-outline-variant/30 py-1.5 text-sm rounded-none focus:border-primary focus:ring-0 placeholder:text-outline-variant/60"/>
         </div>
         <div>
-          <label class="block text-[13.75px] font-semibold text-secondary uppercase tracking-wider mb-1">領料人</label>
-          <input type="text" data-f="pickPerson" value="${h(data.pickPerson)}" placeholder="實際取貨者"
+          <label class="block text-[13.75px] font-semibold text-secondary uppercase tracking-wider mb-1">領料人<span class="text-error" aria-hidden="true"> *</span></label>
+          <input type="text" data-f="pickPerson" value="${h(data.pickPerson)}" placeholder="實際取貨者" required aria-required="true" style="font-size:16px"
             class="w-full bg-transparent border-0 border-b-2 border-outline-variant/30 py-1.5 text-sm rounded-none focus:border-primary focus:ring-0 placeholder:text-outline-variant/60"/>
         </div>
       </div>
@@ -1650,8 +1650,58 @@ function applyNonBlockingValidationWarnings(warnings){
   });
 }
 
+/** 出庫／借出時，領料通知人與領料人為必填。回傳 true 表示已擋下。 */
+function blockIfPickPersonsRequired(basic, parts, source){
+  if (!isMinusPurpose(basic && basic.purpose)) return false;
+  var miss = null;
+  var list = parts || [];
+  for (var i = 0; i < list.length; i++) {
+    var row = list[i] || {};
+    if (!String(row.pickNotifyPerson || "").trim()) {
+      miss = { index: i, field: "pickNotifyPerson", label: "領料通知人" };
+      break;
+    }
+    if (!String(row.pickPerson || "").trim()) {
+      miss = { index: i, field: "pickPerson", label: "領料人" };
+      break;
+    }
+  }
+  if (!miss) return false;
+  var msg = "請填寫第 " + (miss.index + 1) + " 項的" + miss.label;
+  showToast(msg, "err");
+  showErrorBanner("無法送出", msg);
+  if (source === "detail") {
+    var detId = miss.field === "pickNotifyPerson"
+      ? "det-p-" + miss.index + "-pick-notify"
+      : "det-p-" + miss.index + "-pick-person";
+    var detEl = document.getElementById(detId);
+    if (detEl) {
+      detEl.focus();
+      try { detEl.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {}
+    }
+    return true;
+  }
+  var cards = document.querySelectorAll("#partsList > div");
+  var card = cards[miss.index];
+  if (card) {
+    var body = document.getElementById("bd_" + card.id);
+    var hd = document.getElementById("hd_" + card.id);
+    if (body && body.classList.contains("hidden")) {
+      body.classList.remove("hidden");
+      if (hd) hd.classList.add("op");
+    }
+    var input = card.querySelector('[data-f="' + miss.field + '"]');
+    if (input) {
+      input.focus();
+      try { input.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {}
+    }
+  }
+  return true;
+}
+
 /**
  * 表單檢查：僅產出提醒，不阻擋送出（後端已允許空欄位寫入）
+ * 例外：出庫／借出的領料通知人、領料人由 blockIfPickPersonsRequired 擋下。
  * @returns {{basic:object,parts:Array,warnings:Array<{toast?:[string,string],banner?:[string,string]}>}}
  */
 function validateForm(){
@@ -1675,6 +1725,7 @@ function validateForm(){
 function openSubmitConfirmDialog(){
   if (submitFlow.isSubmitting) return;
   const { basic, parts, warnings } = validateForm();
+  if (blockIfPickPersonsRequired(basic, parts, "form")) return;
   applyNonBlockingValidationWarnings(warnings);
   document.getElementById("cfmCustomerVal").textContent = basic.customer || "—";
   const purposeEl = document.getElementById("cfmPurposeVal");
@@ -2021,6 +2072,10 @@ async function doSubmit(){
   if (submitFlow.isSubmitting) return;
 
   const { basic, parts, warnings } = validateForm();
+  if (blockIfPickPersonsRequired(basic, parts, "form")) {
+    closeCfm();
+    return;
+  }
   applyNonBlockingValidationWarnings(warnings);
 
   const btn = document.getElementById("cfmOk");
@@ -3231,12 +3286,12 @@ function refreshDetailModal(){
       <div class="space-y-3">
         <div class="det-pick-fields space-y-3${showPickEdit ? "" : " hidden"}">
           <div>
-            <label class="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1">領料通知人</label>
-            <input type="text" id="det-p-${i}-pick-notify" value="${h(p.pickNotifyPerson)}" placeholder="需求提出者/業務" class="w-full text-sm bg-surface-container-low border border-outline-variant/20 rounded-lg px-3 py-2 focus:border-primary focus:ring-1 focus:ring-primary/20 placeholder:text-outline-variant/55"/>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1">領料通知人<span class="text-error" aria-hidden="true"> *</span></label>
+            <input type="text" id="det-p-${i}-pick-notify" value="${h(p.pickNotifyPerson)}" placeholder="需求提出者/業務" required aria-required="true" style="font-size:16px" class="w-full text-sm bg-surface-container-low border border-outline-variant/20 rounded-lg px-3 py-2 focus:border-primary focus:ring-1 focus:ring-primary/20 placeholder:text-outline-variant/55"/>
           </div>
           <div>
-            <label class="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1">領料人</label>
-            <input type="text" id="det-p-${i}-pick-person" value="${h(p.pickPerson)}" placeholder="實際取貨者" class="w-full text-sm bg-surface-container-low border border-outline-variant/20 rounded-lg px-3 py-2 focus:border-primary focus:ring-1 focus:ring-primary/20 placeholder:text-outline-variant/55"/>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1">領料人<span class="text-error" aria-hidden="true"> *</span></label>
+            <input type="text" id="det-p-${i}-pick-person" value="${h(p.pickPerson)}" placeholder="實際取貨者" required aria-required="true" style="font-size:16px" class="w-full text-sm bg-surface-container-low border border-outline-variant/20 rounded-lg px-3 py-2 focus:border-primary focus:ring-1 focus:ring-primary/20 placeholder:text-outline-variant/55"/>
           </div>
         </div>
         <div>
@@ -3431,6 +3486,7 @@ function openDetailEditConfirmDialog() {
   }
   const cntEl = document.getElementById("cfmPartsCountVal");
   if (cntEl) cntEl.textContent = parts.length + " 項";
+  if (blockIfPickPersonsRequired(basic, parts, "detail")) return;
   detailEditConfirmPayload = { rid, basic, parts, r };
   submitFlow.isConfirmDialogOpen = true;
   document.getElementById("cfmModal").classList.add("op");
@@ -3441,6 +3497,10 @@ async function doDetailEditSheetsSave() {
   const ctx = detailEditConfirmPayload;
   if (!ctx) return;
   const { rid, basic, parts } = ctx;
+  if (blockIfPickPersonsRequired(basic, parts, "detail")) {
+    closeCfm();
+    return;
+  }
   const btn = document.getElementById("cfmOk");
   submitFlow.isSubmitting = true;
   submitFlow.saveSuccess = false;
